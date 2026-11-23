@@ -13,6 +13,9 @@ const UserCard = ({ user, children }) => {
             alt={firstName + " " + lastName}
             // Stop the browser's own image dragging, so the card can be swiped
             draggable={false}
+            // Only download the photo when the card is near the screen,
+            // so long lists (connections, requests) don't load every photo at once
+            loading="lazy"
           />
         ) : (
           <div className="flex h-80 w-full items-center justify-center bg-linear-to-br from-primary to-secondary text-9xl font-semibold text-primary-content">
