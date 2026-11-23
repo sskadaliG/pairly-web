@@ -69,10 +69,10 @@ The backend must allow CORS from `http://localhost:5173` with `credentials: true
 ```
 src/
 ├── main.jsx                  # Entry point, renders <App />
-├── App.jsx                   # Redux provider, router and routes
+├── App.jsx                   # Redux provider, router and routes (most pages lazy-loaded)
 ├── index.css                 # Tailwind, daisyUI and the custom pairly theme
 ├── components/
-│   ├── Body.jsx              # Layout: navbar, page content (<Outlet />), footer
+│   ├── Body.jsx              # Layout: navbar, page content (<Outlet />) with a loading spinner, footer
 │   ├── NavBar.jsx            # Logo, welcome message, profile dropdown, logout
 │   ├── Footer.jsx            # Footer kept at the bottom of the page
 │   ├── Login.jsx             # Login form with validation
@@ -81,7 +81,7 @@ src/
 │   ├── ResetPassword.jsx     # Set a new password from the reset link
 │   ├── Feed.jsx              # Home page: loads the feed, stacks the current and next card
 │   ├── SwipeCard.jsx         # Draggable card with tilt, labels and Ignore / Interested
-│   ├── UserCard.jsx          # Reusable person card; buttons passed as children
+│   ├── UserCard.jsx          # Reusable person card with a lazy-loaded photo; buttons passed as children
 │   ├── Requests.jsx          # Received requests with Accept / Reject
 │   ├── Connections.jsx       # Your connections, with a Message button
 │   ├── Chat.jsx              # Chat history, live messages and the message box
@@ -151,6 +151,15 @@ The chat page opens a Socket.IO connection to the backend when it loads and clos
 | Backend → browser | `newMessage`  | The saved message    | A message you sent or received. The chat page adds it if it belongs to this chat. |
 
 Messages are saved before they are delivered, and only connections can message each other.
+
+## Performance
+
+- **Pages load when they're opened.** The feed and login are part of the main bundle, because people land on them first. Every other page is loaded with `React.lazy` the first time it's visited, and a single `<Suspense>` in `Body.jsx` shows a spinner meanwhile, keeping the navbar and footer on screen.
+- **Chat code stays out of the first download.** The chat page and `socket.io-client` (about 46 kB) download only when a chat is opened.
+- **Photos load near the screen.** Card photos use `loading="lazy"`, so long lists like Connections and Requests only download the photos you scroll to.
+- **Compressed API responses.** The backend gzips responses over 1 kB. The browser unzips them automatically, so no frontend code is involved.
+
+Run `npm run build` to see the size of each file in `dist/assets`.
 
 ## Styling
 
