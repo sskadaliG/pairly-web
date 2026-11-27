@@ -78,6 +78,25 @@ const Chat = () => {
       }
     });
 
+    // They read my messages: give my unread messages to them the same readAt
+    socket.on("messagesRead", ({ readerId, readAt }) => {
+      if (readerId !== userId) {
+        return;
+      }
+      setChat((prev) =>
+        prev
+          ? {
+              ...prev,
+              messages: prev.messages.map((message) =>
+                message.toUserId === userId && !message.readAt
+                  ? { ...message, readAt }
+                  : message,
+              ),
+            }
+          : prev,
+      );
+    });
+
     // Cleanup: React runs this when you leave the page
     return () => {
       socket.disconnect();
@@ -137,6 +156,11 @@ const Chat = () => {
 
   const { user } = chat;
 
+  // "Seen" goes under my latest message they've read, like most chat apps
+  const lastSeenId = messages.findLast(
+    (message) => message.fromUserId === me?._id && message.readAt,
+  )?._id;
+
   return (
     <div className="flex flex-1 flex-col items-center gap-6 p-6">
       {/* The chat window: a fixed height, so only the messages scroll */}
@@ -193,6 +217,7 @@ const Chat = () => {
                     <time dateTime={message.createdAt}>
                       {formatTime(message.createdAt)}
                     </time>
+                    {message._id === lastSeenId && " · Seen"}
                   </div>
                 </div>
               );
