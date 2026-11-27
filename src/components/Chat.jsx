@@ -53,6 +53,9 @@ const Chat = () => {
 
     socket.on("connect", () => {
       console.log("Chat connected:", socket.id);
+      // Opening the chat means I've read everything they sent me.
+      // connect also runs after a reconnect, which catches messages missed meanwhile.
+      socket.emit("markRead", { fromUserId: userId });
     });
     // Runs when the backend's io.use refuses us, e.g. "Please login again"
     socket.on("connect_error", (err) => {
@@ -69,6 +72,10 @@ const Chat = () => {
       setChat((prev) =>
         prev ? { ...prev, messages: [...prev.messages, message] } : prev,
       );
+      // A message from them arrived while I'm looking at the chat, so it's read
+      if (message.fromUserId === userId) {
+        socket.emit("markRead", { fromUserId: userId });
+      }
     });
 
     // Cleanup: React runs this when you leave the page
