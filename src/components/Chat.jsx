@@ -51,11 +51,19 @@ const Chat = () => {
     const socket = createSocketConnection();
     socketRef.current = socket;
 
+    // Only count messages as read when this tab is on screen,
+    // not when the chat is open in a background tab or a minimised window
+    const markRead = () => {
+      if (document.visibilityState === "visible") {
+        socket.emit("markRead", { fromUserId: userId });
+      }
+    };
+
     socket.on("connect", () => {
       console.log("Chat connected:", socket.id);
       // Opening the chat means I've read everything they sent me.
       // connect also runs after a reconnect, which catches messages missed meanwhile.
-      socket.emit("markRead", { fromUserId: userId });
+      markRead();
     });
     // Runs when the backend's io.use refuses us, e.g. "Please login again"
     socket.on("connect_error", (err) => {
@@ -74,7 +82,7 @@ const Chat = () => {
       );
       // A message from them arrived while I'm looking at the chat, so it's read
       if (message.fromUserId === userId) {
-        socket.emit("markRead", { fromUserId: userId });
+        markRead();
       }
     });
 
@@ -97,8 +105,12 @@ const Chat = () => {
       );
     });
 
+    // Coming back to the tab: read whatever arrived while it was hidden
+    document.addEventListener("visibilitychange", markRead);
+
     // Cleanup: React runs this when you leave the page
     return () => {
+      document.removeEventListener("visibilitychange", markRead);
       socket.disconnect();
       socketRef.current = null;
     };
