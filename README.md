@@ -58,6 +58,7 @@ The backend must allow CORS from `http://localhost:5173` with `credentials: true
   - The messages scroll inside a fixed-height window and jump to the newest one.
   - A header shows the person's photo or initial and a back link to Connections.
   - Sending shows an error if the message is refused (for example, you're not connected) or the server can't be reached within 5 seconds.
+  - **Read receipts:** "Seen" appears under your latest message the other person has read, live and after a refresh. Messages count as read only while their chat is open in a visible tab.
 - **Edit profile** with a live preview of your card.
 - **Change password** with a confirmation check.
 - **Initial avatars**: people without a photo get the first letter of their name.
@@ -145,10 +146,12 @@ All requests send the auth cookie with `withCredentials: true`.
 
 The chat page opens a Socket.IO connection to the backend when it loads and closes it when you leave. The backend checks the login cookie before accepting the connection, and puts each user in a room named after their user ID.
 
-| Direction         | Event         | Data                 | Used for                                                                          |
-| ----------------- | ------------- | -------------------- | --------------------------------------------------------------------------------- |
-| Browser → backend | `sendMessage` | `{ toUserId, text }` | Send a message. The backend replies `{ ok: true }` or `{ ok: false, error }`.     |
-| Backend → browser | `newMessage`  | The saved message    | A message you sent or received. The chat page adds it if it belongs to this chat. |
+| Direction         | Event          | Data                   | Used for                                                                                                                                                     |
+| ----------------- | -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser → backend | `sendMessage`  | `{ toUserId, text }`   | Send a message. The backend replies `{ ok: true }` or `{ ok: false, error }`.                                                                                |
+| Backend → browser | `newMessage`   | The saved message      | A message you sent or received. The chat page adds it if it belongs to this chat.                                                                            |
+| Browser → backend | `markRead`     | `{ fromUserId }`       | You've read this person's messages: sent when the chat opens, when their message arrives, and when you come back to the tab (only while the tab is visible). |
+| Backend → browser | `messagesRead` | `{ readerId, readAt }` | The other person read your messages. The chat page sets `readAt` and moves "Seen".                                                                           |
 
 Messages are saved before they are delivered, and only connections can message each other.
 
