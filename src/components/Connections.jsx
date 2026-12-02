@@ -54,6 +54,12 @@ const Connections = () => {
             <UserCard key={connection._id} user={connection}>
               <Link to={"/chat/" + connection._id} className="btn btn-primary">
                 Message
+                {/* Only shown when they've sent messages I haven't read */}
+                {connection.unreadCount > 0 && (
+                  <span className="badge badge-sm badge-secondary">
+                    {connection.unreadCount} new
+                  </span>
+                )}
               </Link>
             </UserCard>
           ))}
