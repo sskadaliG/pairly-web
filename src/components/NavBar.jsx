@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { removeUser } from "../utils/userSlice";
 import { removeFeed } from "../utils/feedSlice";
@@ -17,6 +18,31 @@ const NavBar = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
+  const { pathname } = useLocation();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Load the unread total when logged in, and again on every page change,
+  // e.g. after reading a chat and going back to Connections
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    const fetchUnreadCount = async () => {
+      try {
+        const res = await axios.get(BASE_URL + "/user/unread-count", {
+          withCredentials: true,
+        });
+        setUnreadCount(res.data.data.count);
+      } catch (err) {
+        // Not important enough to show an error; the badge just stays as it was
+        console.log("error", err);
+      }
+    };
+    fetchUnreadCount();
+  }, [user, pathname]);
+
+  // Big numbers would stretch the badge, so cap what's shown
+  const unreadLabel = unreadCount > 9 ? "9+" : unreadCount;
 
   const handleLogout = async () => {
     closeDropdown();
@@ -69,25 +95,33 @@ const NavBar = () => {
           <>
             <p>Welcome, {user.firstName}</p>
             <div className="dropdown dropdown-end">
-              <div
-                tabIndex={0}
-                role="button"
-                className={
-                  "btn btn-ghost btn-circle avatar" +
-                  (hasPhoto(user.photoURL) ? "" : " avatar-placeholder")
-                }
-              >
-                {hasPhoto(user.photoURL) ? (
-                  <div className="w-10 rounded-full">
-                    <img alt="User photo" src={user.photoURL} />
-                  </div>
-                ) : (
-                  <div className="w-10 rounded-full bg-base-100 text-primary">
-                    <span className="text-lg">
-                      {getInitial(user.firstName)}
-                    </span>
-                  </div>
+              {/* indicator lets the badge sit on the avatar's corner */}
+              <div className="indicator">
+                {unreadCount > 0 && (
+                  <span className="indicator-item badge badge-sm badge-secondary">
+                    {unreadLabel}
+                  </span>
                 )}
+                <div
+                  tabIndex={0}
+                  role="button"
+                  className={
+                    "btn btn-ghost btn-circle avatar" +
+                    (hasPhoto(user.photoURL) ? "" : " avatar-placeholder")
+                  }
+                >
+                  {hasPhoto(user.photoURL) ? (
+                    <div className="w-10 rounded-full">
+                      <img alt="User photo" src={user.photoURL} />
+                    </div>
+                  ) : (
+                    <div className="w-10 rounded-full bg-base-100 text-primary">
+                      <span className="text-lg">
+                        {getInitial(user.firstName)}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
               <ul
                 tabIndex={-1}
@@ -106,6 +140,11 @@ const NavBar = () => {
                 <li>
                   <Link to="/connections" onClick={closeDropdown}>
                     Connections
+                    {unreadCount > 0 && (
+                      <span className="badge badge-sm badge-secondary">
+                        {unreadLabel}
+                      </span>
+                    )}
                   </Link>
                 </li>
                 <li>
