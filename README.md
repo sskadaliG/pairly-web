@@ -51,7 +51,7 @@ The backend must allow CORS from `http://localhost:5173` with `credentials: true
   - The Ignore and Interested buttons fly the card off the same way.
   - The next person waits underneath and moves forward after each swipe. A new batch loads when the feed runs out.
 - **Connection requests** from people interested in you, with Accept and Reject buttons.
-- **Connections** list of people you've matched with, each with a Message button.
+- **Connections** list of people you've matched with, each with a Message button. The button shows a "2 new" badge when that person has sent you unread messages.
 - **Chat** with your connections, live:
   - Opens with the latest 100 messages, then new messages appear instantly without refreshing, in every tab you have open.
   - Your messages are on the right in the brand color, theirs on the left, each with the time it was sent.
@@ -62,7 +62,7 @@ The backend must allow CORS from `http://localhost:5173` with `credentials: true
 - **Edit profile** with a live preview of your card.
 - **Change password** with a confirmation check.
 - **Initial avatars**: people without a photo get the first letter of their name.
-- **Navbar** with a welcome message and a profile dropdown (Edit profile, Edit password, Connections, Requests, Logout).
+- **Navbar** with a welcome message and a profile dropdown (Edit profile, Edit password, Connections, Requests, Logout). A badge on your profile picture and next to Connections shows your total unread messages ("9+" above 9). It refreshes on every page change.
 - **Dark mode** toggle in the navbar. The choice is remembered, and the first visit follows the system setting.
 
 ## Project structure
@@ -137,7 +137,8 @@ All pages render inside the `Body` layout, so the navbar and footer appear on ev
 | POST   | `/request/send/:status/:userId`      | Ignore or Interested            |
 | GET    | `/user/requests/received`            | Received requests               |
 | POST   | `/request/review/:status/:requestId` | Accept or Reject                |
-| GET    | `/user/connections`                  | Connections                     |
+| GET    | `/user/connections`                  | Connections, with unread counts |
+| GET    | `/user/unread-count`                 | Navbar unread total             |
 | GET    | `/chat/:userId`                      | Chat history (connections only) |
 
 All requests send the auth cookie with `withCredentials: true`.
@@ -173,6 +174,7 @@ Run `npm run build` to see the size of each file in `dist/assets`.
 
 ## Next steps
 
-- Show unread messages and the latest message on the Connections page
+- Update the navbar unread badge live, without a page change
+- Show the latest message on the Connections page
 - Send password reset links by email (the backend only logs them for now)
 - Deployment
