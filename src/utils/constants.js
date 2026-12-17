@@ -1,5 +1,11 @@
 // The backend server. Socket.IO connects here (at /socket.io).
-export const SERVER_URL = "http://localhost:3000";
+// import.meta.env.DEV is set by Vite: true with npm run dev, false in npm run build.
+// - In development the page comes from Vite (localhost:5173), so we name the backend.
+// - In production Express serves the page itself, so the backend is the page's own
+//   address (window.location.origin), whatever the live site is called.
+export const SERVER_URL = import.meta.env.DEV
+  ? "http://localhost:3000"
+  : window.location.origin;
 
 // The REST API lives under /api, so its addresses never clash with page addresses
 export const BASE_URL = SERVER_URL + "/api";
