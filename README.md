@@ -28,7 +28,13 @@ npm run dev
 
 The app runs at http://localhost:5173.
 
-The backend must allow CORS from `http://localhost:5173` with `credentials: true`, because login uses an httpOnly cookie. This applies to both the REST API and the Socket.IO server. The API address is set in `src/utils/constants.js` (`BASE_URL`), and chat connects to the same address.
+The backend must allow CORS from `http://localhost:5173` with `credentials: true`, because login uses an httpOnly cookie. This applies to both the REST API and the Socket.IO server.
+
+The backend address is set in `src/utils/constants.js`:
+
+- `SERVER_URL` is `http://localhost:3000` in development (`import.meta.env.DEV`). In a production build it's the page's own address (`window.location.origin`), because the backend serves the built app itself.
+- `BASE_URL` is `SERVER_URL + "/api"`, for the REST API.
+- Chat connects to `SERVER_URL` itself, without `/api`: Socket.IO would treat a path as a namespace.
 
 ## Scripts
 
@@ -72,6 +78,9 @@ src/
 ├── main.jsx                  # Entry point, renders <App />
 ├── App.jsx                   # Redux provider, router and routes (most pages lazy-loaded)
 ├── index.css                 # Tailwind, daisyUI and the custom pairly theme
+public/
+├── favicon.svg
+└── theme.js                  # Sets the light or dark theme before the page draws
 ├── components/
 │   ├── Body.jsx              # Layout: navbar, page content (<Outlet />) with a loading spinner, footer
 │   ├── NavBar.jsx            # Logo, welcome message, profile dropdown, logout
@@ -123,29 +132,31 @@ All pages render inside the `Body` layout, so the navbar and footer appear on ev
 
 ## Backend API used
 
+All endpoints are under `/api` (`BASE_URL`), for example `POST /api/login`.
+
 | Method | Endpoint                             | Used for                        |
 | ------ | ------------------------------------ | ------------------------------- |
-| POST   | `/signup`                            | Create an account               |
-| POST   | `/login`                             | Log in (also after signup)      |
-| POST   | `/logout`                            | Log out                         |
-| POST   | `/forgot-password`                   | Request a reset link            |
-| POST   | `/reset-password`                    | Set a new password              |
-| GET    | `/profile/view`                      | Load the logged-in user         |
-| PATCH  | `/profile/edit`                      | Save profile                    |
-| PATCH  | `/profile/password`                  | Change password                 |
-| GET    | `/feed`                              | Feed users                      |
-| POST   | `/request/send/:status/:userId`      | Ignore or Interested            |
-| GET    | `/user/requests/received`            | Received requests               |
-| POST   | `/request/review/:status/:requestId` | Accept or Reject                |
-| GET    | `/user/connections`                  | Connections, with unread counts |
-| GET    | `/user/unread-count`                 | Navbar unread total             |
-| GET    | `/chat/:userId`                      | Chat history (connections only) |
+| POST   | `/api/signup`                            | Create an account               |
+| POST   | `/api/login`                             | Log in (also after signup)      |
+| POST   | `/api/logout`                            | Log out                         |
+| POST   | `/api/forgot-password`                   | Request a reset link            |
+| POST   | `/api/reset-password`                    | Set a new password              |
+| GET    | `/api/profile/view`                      | Load the logged-in user         |
+| PATCH  | `/api/profile/edit`                      | Save profile                    |
+| PATCH  | `/api/profile/password`                  | Change password                 |
+| GET    | `/api/feed`                              | Feed users                      |
+| POST   | `/api/request/send/:status/:userId`      | Ignore or Interested            |
+| GET    | `/api/user/requests/received`            | Received requests               |
+| POST   | `/api/request/review/:status/:requestId` | Accept or Reject                |
+| GET    | `/api/user/connections`                  | Connections, with unread counts |
+| GET    | `/api/user/unread-count`                 | Navbar unread total             |
+| GET    | `/api/chat/:userId`                      | Chat history (connections only) |
 
 All requests send the auth cookie with `withCredentials: true`.
 
 ## Live chat (Socket.IO)
 
-The chat page opens a Socket.IO connection to the backend when it loads and closes it when you leave. The backend checks the login cookie before accepting the connection, and puts each user in a room named after their user ID.
+The chat page opens a Socket.IO connection to the backend (at `SERVER_URL`) when it loads and closes it when you leave. The backend checks the login cookie before accepting the connection, and puts each user in a room named after their user ID.
 
 | Direction         | Event          | Data                   | Used for                                                                                                                                                     |
 | ----------------- | -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -170,11 +181,17 @@ Run `npm run build` to see the size of each file in `dist/assets`.
 - The custom daisyUI theme `pairly` is defined in `src/index.css`: rose `primary`, violet `secondary`, white cards on a softly tinted `base-200` background, and a dark `neutral` footer.
 - A matching dark theme, `pairly-dark`, keeps the same brand colors on dark backgrounds.
 - Components use theme colors (`btn-primary`, `bg-base-200`, `from-primary to-secondary`), so changing the theme in `index.css` restyles the whole app, in both light and dark mode.
-- A small script in `index.html` sets the theme before the page draws, so dark mode doesn't flash white on load.
+- `public/theme.js` sets the theme before the page draws, so dark mode doesn't flash white on load. `index.html` loads it as a plain (not module) script, so it runs right away. It's a file rather than an inline script because the backend's Content Security Policy only allows scripts from the server.
+
+## Deployment
+
+In production there's no separate frontend server: the backend's `npm run build` clones this repo, builds it into the backend's `public/` folder, and Express serves it at the same address as the API. One address means the login cookie is a first-party cookie, so it works even in browsers that block third-party cookies.
+
+So **push to GitHub before deploying**: the backend builds whatever is on `main`. See the backend README for the hosting setup (Render and MongoDB Atlas, not live yet).
 
 ## Next steps
 
 - Update the navbar unread badge live, without a page change
 - Show the latest message on the Connections page
 - Send password reset links by email (the backend only logs them for now)
-- Deployment
+- Deploy to Render with MongoDB Atlas
