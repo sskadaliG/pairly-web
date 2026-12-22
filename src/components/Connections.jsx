@@ -3,13 +3,16 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import UserCard from "./UserCard";
-import { addConnections } from "../utils/connectionsSlice";
+import { addConnections, incrementUnread } from "../utils/connectionsSlice";
 import { BASE_URL } from "../utils/constants";
+import { useSocket } from "../utils/socketContext";
 
 const Connections = () => {
   const dispatch = useDispatch();
   const connections = useSelector((store) => store.connections);
   const [error, setError] = useState("");
+  const myId = useSelector((store) => store.user?._id);
+  const socket = useSocket();
 
   useEffect(() => {
     const fetchConnections = async () => {
@@ -27,6 +30,25 @@ const Connections = () => {
     // Always refetch so newly accepted connections show up
     fetchConnections();
   }, [dispatch]);
+
+  // While this page is open, a message sent to me adds 1 to that person's badge.
+  // (Reading happens on the chat page, and coming back here refetches the counts.)
+  useEffect(() => {
+    if (!socket) {
+      return;
+    }
+    const handleNewMessage = (message) => {
+      // Skip messages I sent myself, e.g. from another tab
+      if (message.toUserId === myId) {
+        dispatch(incrementUnread(message.fromUserId));
+      }
+    };
+    socket.on("newMessage", handleNewMessage);
+
+    return () => {
+      socket.off("newMessage", handleNewMessage);
+    };
+  }, [socket, myId, dispatch]);
 
   if (!connections) {
     return (
