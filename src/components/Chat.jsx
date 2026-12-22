@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import { BASE_URL } from "../utils/constants";
-import { createSocketConnection } from "../utils/socket";
+import { useSocket } from "../utils/socketContext";
 import { hasPhoto, getInitial } from "../utils/photo";
 
 // "2026-11-17T10:42:00.000Z" -> "10:42 AM", in the viewer's own time zone and style
@@ -25,8 +25,8 @@ const Chat = () => {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
-  // Keeps the socket between renders, so sendMessage can use the one the effect opened
-  const socketRef = useRef(null);
+  // The app's shared connection (SocketProvider), or null until it's connected
+  const socket = useSocket();
   // Points at the scrolling messages area on the page, so we can scroll it
   const messagesRef = useRef(null);
 
@@ -46,10 +46,12 @@ const Chat = () => {
     fetchChat();
   }, [userId]);
 
-  // Connect when the chat page opens, disconnect when it closes
+  // Listen for this chat's events while the page is open.
+  // The socket itself stays open for the whole app; we only add and remove listeners.
   useEffect(() => {
-    const socket = createSocketConnection();
-    socketRef.current = socket;
+    if (!socket) {
+      return;
+    }
 
     // Only count messages as read when this tab is on screen,
     // not when the chat is open in a background tab or a minimised window
@@ -59,20 +61,9 @@ const Chat = () => {
       }
     };
 
-    socket.on("connect", () => {
-      console.log("Chat connected:", socket.id);
-      // Opening the chat means I've read everything they sent me.
-      // connect also runs after a reconnect, which catches messages missed meanwhile.
-      markRead();
-    });
-    // Runs when the backend's io.use refuses us, e.g. "Please login again"
-    socket.on("connect_error", (err) => {
-      console.log("Chat connection refused:", err.message);
-    });
-
     // The backend sends every message I send or receive to my room, from all my chats.
     // Only add the ones that belong to the chat on this page.
-    socket.on("newMessage", (message) => {
+    const handleNewMessage = (message) => {
       if (message.fromUserId !== userId && message.toUserId !== userId) {
         return;
       }
@@ -84,10 +75,10 @@ const Chat = () => {
       if (message.fromUserId === userId) {
         markRead();
       }
-    });
+    };
 
     // They read my messages: give my unread messages to them the same readAt
-    socket.on("messagesRead", ({ readerId, readAt }) => {
+    const handleMessagesRead = ({ readerId, readAt }) => {
       if (readerId !== userId) {
         return;
       }
@@ -103,18 +94,29 @@ const Chat = () => {
             }
           : prev,
       );
-    });
+    };
 
+    // Opening the chat means I've read everything they sent me.
+    // The shared socket is already connected, so there's no connect event to wait for.
+    markRead();
+
+    // After a reconnect, read whatever arrived while we were offline
+    socket.on("connect", markRead);
+    socket.on("newMessage", handleNewMessage);
+    socket.on("messagesRead", handleMessagesRead);
     // Coming back to the tab: read whatever arrived while it was hidden
     document.addEventListener("visibilitychange", markRead);
 
-    // Cleanup: React runs this when you leave the page
+    // Cleanup: React runs this when you leave the page or open another chat.
+    // off() removes only our listeners; disconnect() would close the app's socket
+    // for the navbar too.
     return () => {
+      socket.off("connect", markRead);
+      socket.off("newMessage", handleNewMessage);
+      socket.off("messagesRead", handleMessagesRead);
       document.removeEventListener("visibilitychange", markRead);
-      socket.disconnect();
-      socketRef.current = null;
     };
-  }, [userId]);
+  }, [socket, userId]);
 
   // Scroll to the newest message when the chat loads and whenever one arrives
   const messages = chat?.messages;
@@ -128,7 +130,6 @@ const Chat = () => {
 
   const sendMessage = (e) => {
     e.preventDefault();
-    const socket = socketRef.current;
     if (!text.trim() || !socket) {
       return;
     }
@@ -252,7 +253,8 @@ const Chat = () => {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={sending || !text.trim()}
+            // !socket: still connecting, so there's nothing to send with yet
+            disabled={sending || !text.trim() || !socket}
           >
             {sending ? (
               <span className="loading loading-spinner loading-sm"></span>

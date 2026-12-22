@@ -16,7 +16,6 @@ const Profile = lazy(() => import("./components/Profile"));
 const EditPassword = lazy(() => import("./components/EditPassword"));
 const Requests = lazy(() => import("./components/Requests"));
 const Connections = lazy(() => import("./components/Connections"));
-// Chat brings socket.io-client with it
 const Chat = lazy(() => import("./components/Chat"));
 
 function App() {
