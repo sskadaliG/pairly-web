@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { removeUser } from "../utils/userSlice";
 import { removeFeed } from "../utils/feedSlice";
@@ -8,6 +8,7 @@ import { removeRequests } from "../utils/requestsSlice";
 import { removeConnections } from "../utils/connectionsSlice";
 import { BASE_URL } from "../utils/constants";
 import { hasPhoto, getInitial } from "../utils/photo";
+import { useSocket } from "../utils/socketContext";
 import useTheme from "../hooks/useTheme";
 
 // daisyUI dropdowns stay open while focused, so blur to close after a click
@@ -18,15 +19,21 @@ const NavBar = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { isDark, toggleTheme } = useTheme();
-  const { pathname } = useLocation();
+  const socket = useSocket();
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Load the unread total when logged in, and again on every page change,
-  // e.g. after reading a chat and going back to Connections
+  // Keep the badge live: the backend sends { count } whenever my unread total
+  // changes (a new message, or I read a chat), in every tab
   useEffect(() => {
-    if (!user) {
+    if (!socket) {
       return;
     }
+    const handleUnreadCount = ({ count }) => setUnreadCount(count);
+    socket.on("unreadCount", handleUnreadCount);
+
+    // The backend also sends the count right after connecting, but that can arrive
+    // before this listener exists (the socket reaches us a moment after it connects).
+    // So ask once now; after a reconnect, the listener is already here for it.
     const fetchUnreadCount = async () => {
       try {
         const res = await axios.get(BASE_URL + "/user/unread-count", {
@@ -39,7 +46,11 @@ const NavBar = () => {
       }
     };
     fetchUnreadCount();
-  }, [user, pathname]);
+
+    return () => {
+      socket.off("unreadCount", handleUnreadCount);
+    };
+  }, [socket]);
 
   // Big numbers would stretch the badge, so cap what's shown
   const unreadLabel = unreadCount > 9 ? "9+" : unreadCount;
