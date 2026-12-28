@@ -57,7 +57,7 @@ The backend address is set in `src/utils/constants.js`:
   - The Ignore and Interested buttons fly the card off the same way.
   - The next person waits underneath and moves forward after each swipe. A new batch loads when the feed runs out.
 - **Connection requests** from people interested in you, with Accept and Reject buttons.
-- **Connections** list of people you've matched with, each with a Message button. The button shows a "2 new" badge when that person has sent you unread messages.
+- **Connections** list of people you've matched with, each with a Message button. The button shows a "2 new" badge when that person has sent you unread messages, and it goes up live while the page is open.
 - **Chat** with your connections, live:
   - Opens with the latest 100 messages, then new messages appear instantly without refreshing, in every tab you have open.
   - Your messages are on the right in the brand color, theirs on the left, each with the time it was sent.
@@ -68,7 +68,7 @@ The backend address is set in `src/utils/constants.js`:
 - **Edit profile** with a live preview of your card.
 - **Change password** with a confirmation check.
 - **Initial avatars**: people without a photo get the first letter of their name.
-- **Navbar** with a welcome message and a profile dropdown (Edit profile, Edit password, Connections, Requests, Logout). A badge on your profile picture and next to Connections shows your total unread messages ("9+" above 9). It refreshes on every page change.
+- **Navbar** with a welcome message and a profile dropdown (Edit profile, Edit password, Connections, Requests, Logout). A badge on your profile picture and next to Connections shows your total unread messages ("9+" above 9). It updates live: up when a message arrives, down when you read a chat, in every tab.
 - **Dark mode** toggle in the navbar. The choice is remembered, and the first visit follows the system setting.
 
 ## Project structure
@@ -97,20 +97,22 @@ public/
 │   ├── Chat.jsx              # Chat history, live messages and the message box
 │   ├── Profile.jsx           # Loads the user, welcome banner for new users
 │   ├── EditProfile.jsx       # Profile form with live card preview
-│   └── EditPassword.jsx      # Change password form
+│   ├── EditPassword.jsx      # Change password form
+│   └── SocketProvider.jsx    # Opens one socket after login, closes it on logout
 ├── hooks/
 │   ├── useFetchUser.js       # Restores the logged-in user; redirects to login except on public pages
 │   └── useTheme.js           # Light / dark theme toggle
 └── utils/
-    ├── constants.js          # BASE_URL and the backend's default photo URL
+    ├── constants.js          # SERVER_URL, BASE_URL and the backend's default photo URL
     ├── photo.js              # hasPhoto and getInitial helpers
     ├── socket.js             # Opens the Socket.IO connection with the login cookie
+    ├── socketContext.js      # SocketContext and the useSocket() hook
     ├── validation.js         # Form validation for login, signup, forgot and reset password
     ├── appStore.js           # Redux store
     ├── userSlice.js          # Logged-in user
     ├── feedSlice.js          # Feed users
     ├── requestsSlice.js      # Received connection requests
-    └── connectionsSlice.js   # Connections
+    └── connectionsSlice.js   # Connections, incrementUnread for live badges
 ```
 
 ## Routes
@@ -156,7 +158,9 @@ All requests send the auth cookie with `withCredentials: true`.
 
 ## Live chat (Socket.IO)
 
-The chat page opens a Socket.IO connection to the backend (at `SERVER_URL`) when it loads and closes it when you leave. The backend checks the login cookie before accepting the connection, and puts each user in a room named after their user ID.
+The app opens **one** Socket.IO connection to the backend (at `SERVER_URL`) after you log in, and closes it when you log out. `SocketProvider` (in `Body.jsx`) shares it through a React context, and pages get it with `useSocket()`. Each page only adds its own listeners while it's open and removes them with `socket.off` when you leave, so the connection stays open for the rest of the app.
+
+The backend checks the login cookie before accepting the connection, and puts each user in a room named after their user ID.
 
 | Direction         | Event          | Data                   | Used for                                                                                                                                                     |
 | ----------------- | -------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -164,13 +168,20 @@ The chat page opens a Socket.IO connection to the backend (at `SERVER_URL`) when
 | Backend → browser | `newMessage`   | The saved message      | A message you sent or received. The chat page adds it if it belongs to this chat.                                                                            |
 | Browser → backend | `markRead`     | `{ fromUserId }`       | You've read this person's messages: sent when the chat opens, when their message arrives, and when you come back to the tab (only while the tab is visible). |
 | Backend → browser | `messagesRead` | `{ readerId, readAt }` | The other person read your messages. The chat page sets `readAt` and moves "Seen".                                                                           |
+| Backend → browser | `unreadCount`  | `{ count }`            | Your total unread messages, sent on connect, when a message arrives for you, and when you read a chat. The navbar badge shows it.                           |
+
+Who listens:
+
+- **Navbar:** `unreadCount`. It also fetches `GET /api/user/unread-count` once when the socket is ready, because the on-connect count can arrive before the listener is added.
+- **Connections:** `newMessage` sent to you adds 1 to that person's badge (`incrementUnread`). The page refetches the real counts every time it opens.
+- **Chat:** `newMessage`, `messagesRead`, and sends `markRead` and `sendMessage`.
 
 Messages are saved before they are delivered, and only connections can message each other.
 
 ## Performance
 
 - **Pages load when they're opened.** The feed and login are part of the main bundle, because people land on them first. Every other page is loaded with `React.lazy` the first time it's visited, and a single `<Suspense>` in `Body.jsx` shows a spinner meanwhile, keeping the navbar and footer on screen.
-- **Chat code stays out of the first download.** The chat page and `socket.io-client` (about 46 kB) download only when a chat is opened.
+- **Chat page code stays out of the first download.** The chat page downloads only when a chat is opened. `socket.io-client` is in the main bundle (about 13 kB gzipped), because the live navbar badge needs it on every page.
 - **Photos load near the screen.** Card photos use `loading="lazy"`, so long lists like Connections and Requests only download the photos you scroll to.
 - **Compressed API responses.** The backend gzips responses over 1 kB. The browser unzips them automatically, so no frontend code is involved.
 
@@ -191,7 +202,7 @@ So **push to GitHub before deploying**: the backend builds whatever is on `main`
 
 ## Next steps
 
-- Update the navbar unread badge live, without a page change
+- Clear a connection card's badge live when you read that chat in another tab (for now it updates when the page is opened again)
 - Show the latest message on the Connections page
 - Send password reset links by email (the backend only logs them for now)
 - Deploy to Render with MongoDB Atlas
