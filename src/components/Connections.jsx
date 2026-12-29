@@ -6,6 +6,38 @@ import UserCard from "./UserCard";
 import { addConnections, incrementUnread } from "../utils/connectionsSlice";
 import { BASE_URL } from "../utils/constants";
 import { useSocket } from "../utils/socketContext";
+import { formatPreviewTime } from "../utils/time";
+
+// One line under the card: "You: See you then!   10:42 AM"
+const MessagePreview = ({ lastMessage, myId, hasUnread }) => {
+  if (!lastMessage) {
+    return (
+      <p className="w-full text-sm text-base-content/50">No messages yet</p>
+    );
+  }
+
+  const isMine = lastMessage.fromUserId === myId;
+  return (
+    <div
+      className={
+        "flex w-full items-baseline gap-2 text-sm " +
+        // Bold when they've sent something I haven't read, like an unread email
+        (hasUnread ? "font-semibold" : "text-base-content/70")
+      }
+    >
+      {/* truncate: one line, cut off with "..." when it's too long.
+          min-w-0 lets it shrink inside the flex row, or it would push the time out. */}
+      <span className="min-w-0 flex-1 truncate" title={lastMessage.text}>
+        {isMine && "You: "}
+        {lastMessage.text}
+      </span>
+      {/* shrink-0: the time always stays whole */}
+      <time className="shrink-0 text-xs" dateTime={lastMessage.createdAt}>
+        {formatPreviewTime(lastMessage.createdAt)}
+      </time>
+    </div>
+  );
+};
 
 const Connections = () => {
   const dispatch = useDispatch();
@@ -74,6 +106,11 @@ const Connections = () => {
         <div className="flex flex-wrap justify-center gap-6">
           {connections.map((connection) => (
             <UserCard key={connection._id} user={connection}>
+              <MessagePreview
+                lastMessage={connection.lastMessage}
+                myId={myId}
+                hasUnread={connection.unreadCount > 0}
+              />
               <Link to={"/chat/" + connection._id} className="btn btn-primary">
                 Message
                 {/* Only shown when they've sent messages I haven't read */}
