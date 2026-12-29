@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import UserCard from "./UserCard";
-import { addConnections, incrementUnread } from "../utils/connectionsSlice";
+import { addConnections, addLatestMessage } from "../utils/connectionsSlice";
 import { BASE_URL } from "../utils/constants";
 import { useSocket } from "../utils/socketContext";
 import { formatPreviewTime } from "../utils/time";
@@ -63,17 +63,15 @@ const Connections = () => {
     fetchConnections();
   }, [dispatch]);
 
-  // While this page is open, a message sent to me adds 1 to that person's badge.
+  // While this page is open, every message I send or receive updates that card:
+  // the preview, the badge (only for messages to me) and its place at the top.
   // (Reading happens on the chat page, and coming back here refetches the counts.)
   useEffect(() => {
     if (!socket) {
       return;
     }
     const handleNewMessage = (message) => {
-      // Skip messages I sent myself, e.g. from another tab
-      if (message.toUserId === myId) {
-        dispatch(incrementUnread(message.fromUserId));
-      }
+      dispatch(addLatestMessage({ message, myId }));
     };
     socket.on("newMessage", handleNewMessage);
 
