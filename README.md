@@ -57,7 +57,11 @@ The backend address is set in `src/utils/constants.js`:
   - The Ignore and Interested buttons fly the card off the same way.
   - The next person waits underneath and moves forward after each swipe. A new batch loads when the feed runs out.
 - **Connection requests** from people interested in you, with Accept and Reject buttons.
-- **Connections** list of people you've matched with, each with a Message button. The button shows a "2 new" badge when that person has sent you unread messages, and it goes up live while the page is open.
+- **Connections** list of people you've matched with, like a chat list:
+  - Each card previews the latest message ("You: " in front of yours), cut off with "…" to one line, with a short time: "10:42 AM" today, "Yesterday", or a date like "Dec 27". It's bold when there are unread messages, and "No messages yet" when you haven't chatted.
+  - The Message button shows a "2 new" badge for unread messages.
+  - The most recent chat comes first, and people you haven't messaged come last.
+  - While the page is open, a new message (sent or received) updates that card's preview and badge and moves it to the top.
 - **Chat** with your connections, live:
   - Opens with the latest 100 messages, then new messages appear instantly without refreshing, in every tab you have open.
   - Your messages are on the right in the brand color, theirs on the left, each with the time it was sent.
@@ -93,7 +97,7 @@ public/
 │   ├── SwipeCard.jsx         # Draggable card with tilt, labels and Ignore / Interested
 │   ├── UserCard.jsx          # Reusable person card with a lazy-loaded photo; buttons passed as children
 │   ├── Requests.jsx          # Received requests with Accept / Reject
-│   ├── Connections.jsx       # Your connections, with a Message button
+│   ├── Connections.jsx       # Your connections: message preview, unread badge, Message button
 │   ├── Chat.jsx              # Chat history, live messages and the message box
 │   ├── Profile.jsx           # Loads the user, welcome banner for new users
 │   ├── EditProfile.jsx       # Profile form with live card preview
@@ -105,6 +109,7 @@ public/
 └── utils/
     ├── constants.js          # SERVER_URL, BASE_URL and the backend's default photo URL
     ├── photo.js              # hasPhoto and getInitial helpers
+    ├── time.js               # formatPreviewTime: "10:42 AM", "Yesterday" or "Dec 27"
     ├── socket.js             # Opens the Socket.IO connection with the login cookie
     ├── socketContext.js      # SocketContext and the useSocket() hook
     ├── validation.js         # Form validation for login, signup, forgot and reset password
@@ -112,7 +117,7 @@ public/
     ├── userSlice.js          # Logged-in user
     ├── feedSlice.js          # Feed users
     ├── requestsSlice.js      # Received connection requests
-    └── connectionsSlice.js   # Connections, incrementUnread for live badges
+    └── connectionsSlice.js   # Connections, addLatestMessage for live previews
 ```
 
 ## Routes
@@ -150,7 +155,7 @@ All endpoints are under `/api` (`BASE_URL`), for example `POST /api/login`.
 | POST   | `/api/request/send/:status/:userId`      | Ignore or Interested            |
 | GET    | `/api/user/requests/received`            | Received requests               |
 | POST   | `/api/request/review/:status/:requestId` | Accept or Reject                |
-| GET    | `/api/user/connections`                  | Connections, with unread counts |
+| GET    | `/api/user/connections`                  | Connections, newest chat first, with unread counts and latest messages |
 | GET    | `/api/user/unread-count`                 | Navbar unread total             |
 | GET    | `/api/chat/:userId`                      | Chat history (connections only) |
 
@@ -173,7 +178,7 @@ The backend checks the login cookie before accepting the connection, and puts ea
 Who listens:
 
 - **Navbar:** `unreadCount`. It also fetches `GET /api/user/unread-count` once when the socket is ready, because the on-connect count can arrive before the listener is added.
-- **Connections:** `newMessage` sent to you adds 1 to that person's badge (`incrementUnread`). The page refetches the real counts every time it opens.
+- **Connections:** every `newMessage` updates that person's card with `addLatestMessage`: the preview, the badge (only for messages to you) and its place at the top. The page refetches the real data every time it opens.
 - **Chat:** `newMessage`, `messagesRead`, and sends `markRead` and `sendMessage`.
 
 Messages are saved before they are delivered, and only connections can message each other.
@@ -203,6 +208,5 @@ So **push to GitHub before deploying**: the backend builds whatever is on `main`
 ## Next steps
 
 - Clear a connection card's badge live when you read that chat in another tab (for now it updates when the page is opened again)
-- Show the latest message on the Connections page
 - Send password reset links by email (the backend only logs them for now)
 - Deploy to Render with MongoDB Atlas
